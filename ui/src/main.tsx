@@ -1,10 +1,9 @@
 import { api, app } from "./comfy"
-import { INodeOutputSlot, LGraphNode } from "./comfy-shims"
 import { emitter, Events } from "./events"
 import { getAvailableClients, pushImageToClient } from "./host-rpc"
 import { FALLBACK_TELEPORT_ID, getWebDir } from "./shared"
 import { intercept } from "./utils/object"
-import { ComfyApp, NodeId } from "@comfyorg/comfyui-frontend-types"
+import { ComfyApp, INodeOutputSlot, LGraphNode, NodeId } from "@comfyorg/comfyui-frontend-types"
 
 interface PatchableNode extends LGraphNode {
   _teleportPatchEnabled?: boolean
@@ -60,7 +59,7 @@ function buildTeleportIdWidget(node: LGraphNode) {
 
   const existingTeleportIds = app.isGraphReady
     ? app.rootGraph.nodes
-        .map((n) => (isTeleportNode(n) ? getTeleportId(n as LGraphNode) : null))
+        .map((n) => (isTeleportNode(n) ? getTeleportId(n) : null))
         .filter((id): id is string => id !== null)
     : []
   const defaultId = generateTeleportId(existingTeleportIds)
@@ -141,7 +140,7 @@ function patchTeleportNode(teleportNode: LGraphNode) {
     if (!overwrite && activeTargetNode) {
       return activeTargetNode
     }
-    const targetNode = app.rootGraph.getNodeById(nodeId) as LGraphNode | null
+    const targetNode = app.rootGraph.getNodeById(nodeId)
     if (targetNode) {
       resetTargetNode()
       patchTargetNode(teleportNode, targetNode)
@@ -166,7 +165,6 @@ function patchTeleportNode(teleportNode: LGraphNode) {
     "onConnectionsChange",
     function (fn, slotType, index, isConnected, link, slot) {
       fn?.()
-      const currentNode = this as LGraphNode
 
       if (mode === "next" && slotType === SLOT_TYPE_OUTPUT) {
         // when a link is added, make this node the target node if there is no active one
@@ -197,7 +195,7 @@ function patchTeleportNode(teleportNode: LGraphNode) {
           return
         }
 
-        const prevLinkId = currentNode.inputs?.[0]?.link
+        const prevLinkId = this.inputs?.[0]?.link
         if (prevLinkId) {
           const prevLink = app.rootGraph.getLink(prevLinkId)
           if (prevLink) {
@@ -285,7 +283,7 @@ function unpatchTargetNode(targetNode: LGraphNode) {
 }
 
 function isPromptAssociatedWithActiveWorkflow(promptId: string): boolean {
-  return promptToWorkflowMap.get(promptId) === app.extensionManager.workflow.activeWorkflow.key
+  return promptToWorkflowMap.get(promptId) === app.extensionManager.workflow.activeWorkflow?.key
 }
 
 function isTeleportNode(node: ComfyApp["rootGraph"]["nodes"][number]): boolean {
@@ -297,7 +295,7 @@ async function initialize() {
     name: "ComfyUI.Teleport",
     nodeCreated(node) {
       if (!isTeleportNode(node)) return
-      patchTeleportNode(node as LGraphNode)
+      patchTeleportNode(node)
     },
   })
 
@@ -317,7 +315,7 @@ async function initialize() {
     if (!isPromptAssociatedWithActiveWorkflow(promptId)) return
     const teleportNodeId = previewNodeToTeleportNodeMap[String(displayNodeId)]
     if (!teleportNodeId) return
-    const teleportNode = app.rootGraph.getNodeById(teleportNodeId) as LGraphNode | null
+    const teleportNode = app.rootGraph.getNodeById(teleportNodeId)
     if (!teleportNode) return
 
     if (previewNodeToImageMap[String(displayNodeId)]) {
