@@ -6,5 +6,5 @@
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true
   },
-  "include": ["./*.ts", "./*.js", "./*.cjs", "scripts/*.ts"]
+  "include": ["./*.ts", "./*.js", "./*.cjs", "scripts/*.ts", "scripts/*.js"]
 }

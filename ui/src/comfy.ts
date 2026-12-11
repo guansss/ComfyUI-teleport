@@ -5,22 +5,16 @@ import { app as rawApp } from "/scripts/app.js"
 import {
   ComfyApi,
   ComfyApp,
+  ExecutedWsMessage,
   LGraph,
   LGraphNode,
   NodeId,
-  NodeExecutionId,
   Subgraph,
   SubgraphNode,
 } from "@comfyorg/comfyui-frontend-types"
 
 export const app: ComfyApp = rawApp
 export const api: ComfyApi = rawApi
-
-export function getNodeExecutionId(node: LGraphNode): NodeExecutionId | null {
-  const locatorId = app.extensionManager.workflow.nodeToNodeLocatorId(node)
-  const executionId = app.extensionManager.workflow.nodeLocatorIdToNodeExecutionId(locatorId)
-  return executionId ?? null
-}
 
 export function walkGraph(
   graph: LGraph,
@@ -145,4 +139,17 @@ export function getNodeByExecutionId(rootGraph: LGraph, executionId: string): LG
 
   // Get the node from the target graph
   return targetGraph.getNodeById(parsedLocalNodeId) || null
+}
+
+export function buildImageUrls(
+  outputs: ExecutedWsMessage["output"] | undefined,
+): string[] | undefined {
+  if (!outputs?.images?.length) return
+
+  const rand = app.getRandParam()
+
+  return outputs.images.map((image) => {
+    const params = new URLSearchParams(image)
+    return api.apiURL(`/view?${params}${rand}`)
+  })
 }

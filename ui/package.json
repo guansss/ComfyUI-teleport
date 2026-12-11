@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/fix-comfy-types.js",
     "dev": "vite",
     "build": "vite build",
     "watch": "vite build --watch",

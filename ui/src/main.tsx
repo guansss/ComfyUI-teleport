@@ -1,4 +1,4 @@
-import { api, app, getNodeByExecutionId } from "./comfy"
+import { api, app, buildImageUrls, getNodeByExecutionId } from "./comfy"
 import { emitter, Events } from "./events"
 import { getAvailableClients, pushImageToClient } from "./host-rpc"
 import { FALLBACK_TELEPORT_ID, getWebDir } from "./shared"
@@ -187,7 +187,7 @@ function patchTeleportNode(teleportNode: LGraphNode) {
         // when a link is removed, find other connected nodes and make one of them the target node
         const links = (slot as INodeOutputSlot).links ?? []
         for (const linkId of links) {
-          const nextLink = app.rootGraph.getLink(linkId)
+          const nextLink = teleportNode.graph?.getLink(linkId)
           if (!nextLink) {
             continue
           }
@@ -208,7 +208,7 @@ function patchTeleportNode(teleportNode: LGraphNode) {
 
         const prevLinkId = this.inputs?.[0]?.link
         if (prevLinkId) {
-          const prevLink = app.rootGraph.getLink(prevLinkId)
+          const prevLink = teleportNode.graph?.getLink(prevLinkId)
           if (prevLink) {
             const patchedNode = setActiveTargetNode(prevLink.origin_id, true)
             if (patchedNode) {
@@ -229,9 +229,12 @@ function patchTeleportNode(teleportNode: LGraphNode) {
 }
 
 function sendImageFromImageNode(teleportNode: LGraphNode, targetNode: LGraphNode) {
-  const image = targetNode.imgs?.[0]
-  if (image?.src) {
-    sendImage(teleportNode, image.src)
+  const locatorId = app.extensionManager.workflow.nodeToNodeLocatorId(targetNode)
+  if (!locatorId) return
+
+  const imageUrls = buildImageUrls(app.nodeOutputs[locatorId])
+  if (imageUrls?.length) {
+    sendImage(teleportNode, imageUrls[0])
   }
 }
 
@@ -249,40 +252,19 @@ function sendImage(teleportNode: LGraphNode, imageUrl: string) {
 }
 
 function patchTargetNode(teleportNode: LGraphNode, targetNode: LGraphNode) {
-  // if the node is already patched, just enable it and return
+  // if the node is already patched, just enable it and skip the rest
   if ((targetNode as PatchableNode)._teleportPatchEnabled !== undefined) {
     ;(targetNode as PatchableNode)._teleportPatchEnabled = true
     return
   }
 
-  let descriptor = Object.getOwnPropertyDescriptor(targetNode, "imgs")
-  if (descriptor?.get === undefined) {
-    descriptor = {
-      configurable: true,
-      enumerable: true,
+  intercept(targetNode, "onExecuted", function (fn) {
+    fn?.()
+
+    if (!(targetNode as PatchableNode)._teleportPatchEnabled) {
+      return
     }
-  }
-
-  let imgs: LGraphNode["imgs"] = targetNode.imgs
-  Object.defineProperty(targetNode, "imgs", {
-    ...descriptor,
-    get: function (this: PatchableNode): LGraphNode["imgs"] {
-      if (descriptor.get) {
-        return descriptor.get.call(this)
-      }
-      return imgs
-    },
-    set: function (this: PatchableNode, value: LGraphNode["imgs"]) {
-      imgs = value
-      if (descriptor.set) {
-        descriptor.set.call(this, value)
-      }
-
-      if (!this._teleportPatchEnabled) {
-        return
-      }
-      sendImageFromImageNode(teleportNode, this)
-    },
+    sendImageFromImageNode(teleportNode, targetNode)
   })
   ;(targetNode as PatchableNode)._teleportPatchEnabled = true
 }
