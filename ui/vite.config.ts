@@ -60,6 +60,7 @@ export default defineConfig(({ mode }) => ({
   ],
   build: {
     emptyOutDir: true,
+    minify: !process.argv.includes("--watch"),
     rollupOptions: {
       // Don't bundle ComfyUI scripts - they will be loaded from the ComfyUI server
       external: ["/scripts/app.js", "/scripts/api.js"],

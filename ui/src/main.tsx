@@ -1,9 +1,14 @@
-import { api, app } from "./comfy"
+import { api, app, getNodeByExecutionId } from "./comfy"
 import { emitter, Events } from "./events"
 import { getAvailableClients, pushImageToClient } from "./host-rpc"
 import { FALLBACK_TELEPORT_ID, getWebDir } from "./shared"
 import { intercept } from "./utils/object"
-import { ComfyApp, INodeOutputSlot, LGraphNode, NodeId } from "@comfyorg/comfyui-frontend-types"
+import type {
+  ComfyApp,
+  INodeOutputSlot,
+  LGraphNode,
+  NodeId,
+} from "@comfyorg/comfyui-frontend-types"
 
 interface PatchableNode extends LGraphNode {
   _teleportPatchEnabled?: boolean
@@ -15,8 +20,13 @@ const SLOT_TYPE_INPUT = 1
 const SLOT_TYPE_OUTPUT = 2
 
 const promptToWorkflowMap = new Map<string, string>()
-const previewNodeToTeleportNodeMap: Record<string, NodeId> = {}
-const previewNodeToImageMap: Record<string, string> = {}
+const previewNodes: Record<string, PreviewNodeInfo> = {}
+
+interface PreviewNodeInfo {
+  graphId?: string
+  teleportNodeId?: string
+  imageUrl?: string
+}
 
 function generateTeleportId(existingIds?: string[]): string {
   let nextTeleportId = 1
@@ -140,12 +150,13 @@ function patchTeleportNode(teleportNode: LGraphNode) {
     if (!overwrite && activeTargetNode) {
       return activeTargetNode
     }
-    const targetNode = app.rootGraph.getNodeById(nodeId)
+    const targetNode = teleportNode.graph?.getNodeById(nodeId)
     if (targetNode) {
       resetTargetNode()
       patchTargetNode(teleportNode, targetNode)
-      // despite NodeId being defined as a string, it's actually a number for some reason...
-      previewNodeToTeleportNodeMap[String(targetNode.id)] = teleportNode.id
+      previewNodes[String(targetNode.id)] ??= {}
+      previewNodes[String(targetNode.id)].graphId = targetNode.graph?.id ?? undefined
+      previewNodes[String(targetNode.id)].teleportNodeId = teleportNode.id
       sendImageFromImageNode(teleportNode, targetNode)
       activeTargetNode = targetNode
       return targetNode
@@ -155,7 +166,7 @@ function patchTeleportNode(teleportNode: LGraphNode) {
   const resetTargetNode = () => {
     if (activeTargetNode) {
       unpatchTargetNode(activeTargetNode)
-      delete previewNodeToTeleportNodeMap[String(activeTargetNode.id)]
+      delete previewNodes[String(activeTargetNode.id)]
       activeTargetNode = null
     }
   }
@@ -313,16 +324,18 @@ async function initialize() {
   api.addEventListener("b_preview_with_metadata", ({ detail: { jobId, displayNodeId, blob } }) => {
     const promptId = jobId
     if (!isPromptAssociatedWithActiveWorkflow(promptId)) return
-    const teleportNodeId = previewNodeToTeleportNodeMap[String(displayNodeId)]
-    if (!teleportNodeId) return
-    const teleportNode = app.rootGraph.getNodeById(teleportNodeId)
+    const previewNode = getNodeByExecutionId(app.rootGraph, displayNodeId)
+    if (!previewNode) return
+    const previewNodeInfo = previewNodes[String(previewNode.id)]
+    if (!previewNodeInfo?.teleportNodeId) return
+    const teleportNode = previewNode.graph?.getNodeById(previewNodeInfo.teleportNodeId as NodeId)
     if (!teleportNode) return
 
-    if (previewNodeToImageMap[String(displayNodeId)]) {
-      URL.revokeObjectURL(previewNodeToImageMap[String(displayNodeId)])
+    if (previewNodeInfo.imageUrl) {
+      URL.revokeObjectURL(previewNodeInfo.imageUrl)
     }
     const imageUrl = URL.createObjectURL(blob)
-    previewNodeToImageMap[String(displayNodeId)] = imageUrl
+    previewNodeInfo.imageUrl = imageUrl
     sendImage(teleportNode, imageUrl)
   })
 }
