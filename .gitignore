@@ -3,6 +3,7 @@ generated/
 node_modules/
 __pycache__/
 dist/ 
+.venv/
 .DS_Store
 .env
 .env.local

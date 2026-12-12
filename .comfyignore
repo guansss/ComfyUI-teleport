@@ -1,1 +1,4 @@
-**/*
+.github/
+tests/
+ui/
+*.md

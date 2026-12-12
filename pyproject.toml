@@ -1,7 +1,7 @@
 [project]
 name = "teleport"
 description = "Sends image previews to a separate browser window."
-version = "0.1.0"
+version = "0.1.1"
 license = { file = "LICENSE" }
 dependencies = ["aiohttp", "pydantic"]
 
@@ -12,7 +12,7 @@ Repository = "https://github.com/guansss/ComfyUI-teleport"
 [tool.comfy]
 PublisherId = "guansss"
 DisplayName = "ComfyUI Teleport"
-includes = ["dist/", "**/*.py", "README.md", "LICENSE", "pyproject.toml"]
+includes = ["dist/", "README.md"]
 
 [tool.pyrefly]
 project-includes = ["**/*.py*", "**/*.ipynb"]
