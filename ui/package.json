@@ -10,13 +10,13 @@
     "watch": "vite build --watch",
     "lint": "eslint . --ext ts,tsx,js,jsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --ext ts,tsx,js,jsx --fix",
+    "test": "vitest run",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css}\"",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",
-    "birpc": "^4.0.0",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
     "jotai": "^2.20.2",
@@ -38,7 +38,7 @@
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
     "@typescript-eslint/parser": "^8.32.1",
-    "@vitejs/plugin-react": "^4.2.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.4.20",
     "eslint": "^9.27.0",
     "eslint-config-prettier": "^10.1.5",
@@ -56,6 +56,7 @@
     "toml": "^5.0.0",
     "typescript": "^5.4.2",
     "typescript-eslint": "^8.32.1",
-    "vite": "^5.2.10"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

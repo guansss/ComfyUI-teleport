@@ -1,6 +1,6 @@
 import { api, app, buildImageUrls, getNodeByExecutionId } from "./comfy"
 import { emitter, Events } from "./events"
-import { getAvailableClients, pushImageToClient } from "./host-rpc"
+import { getAvailableClients, getServerBase, pushImageToClient } from "./host-rpc"
 import { FALLBACK_TELEPORT_ID, getWebDir } from "./shared"
 import { intercept } from "./utils/object"
 import type {
@@ -25,7 +25,6 @@ const previewNodes: Record<string, PreviewNodeInfo> = {}
 interface PreviewNodeInfo {
   graphId?: string
   teleportNodeId?: string
-  imageUrl?: string
 }
 
 function generateTeleportId(existingIds?: string[]): string {
@@ -48,6 +47,7 @@ function generateTeleportId(existingIds?: string[]): string {
 function getClientWindowUrl(teleportId: string): string {
   const url = new URL(`${getWebDir()}/client.html`, window.location.href)
   url.searchParams.set("teleportId", teleportId)
+  url.searchParams.set("server", getServerBase())
   return url.toString()
 }
 
@@ -238,7 +238,7 @@ function sendImageFromImageNode(teleportNode: LGraphNode, targetNode: LGraphNode
   }
 }
 
-function sendImage(teleportNode: LGraphNode, imageUrl: string) {
+function sendImage(teleportNode: LGraphNode, image: string | Blob) {
   let teleportId = getTeleportId(teleportNode)
   if (teleportId === null) {
     teleportId = FALLBACK_TELEPORT_ID
@@ -248,7 +248,7 @@ function sendImage(teleportNode: LGraphNode, imageUrl: string) {
       detail: `ComfyUI.Teleport: Node ${teleportNode.title}(${teleportNode.id}) has no Teleport ID, using default ID: "${FALLBACK_TELEPORT_ID}"`,
     })
   }
-  void pushImageToClient(imageUrl, teleportId)
+  pushImageToClient(image, teleportId)
 }
 
 function patchTargetNode(teleportNode: LGraphNode, targetNode: LGraphNode) {
@@ -313,12 +313,7 @@ async function initialize() {
     const teleportNode = previewNode.graph?.getNodeById(previewNodeInfo.teleportNodeId as NodeId)
     if (!teleportNode) return
 
-    if (previewNodeInfo.imageUrl) {
-      URL.revokeObjectURL(previewNodeInfo.imageUrl)
-    }
-    const imageUrl = URL.createObjectURL(blob)
-    previewNodeInfo.imageUrl = imageUrl
-    sendImage(teleportNode, imageUrl)
+    sendImage(teleportNode, blob)
   })
 }
 

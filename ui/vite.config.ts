@@ -1,4 +1,4 @@
-import { generateTranslations } from "./scripts/generate-translations"
+import { generateTranslations } from "./scripts/generate-translations.ts"
 import react from "@vitejs/plugin-react"
 import fs from "fs"
 import path from "path"
@@ -10,7 +10,7 @@ interface RewriteComfyImportsOptions {
 }
 
 function getExtensionNameFromPyproject(): string {
-  const pyprojectPath = path.resolve(__dirname, "../pyproject.toml")
+  const pyprojectPath = path.resolve(import.meta.dirname, "../pyproject.toml")
 
   try {
     const pyproject = fs.readFileSync(pyprojectPath, "utf8")
@@ -65,8 +65,8 @@ export default defineConfig(({ mode }) => ({
       // Don't bundle ComfyUI scripts - they will be loaded from the ComfyUI server
       external: ["/scripts/app.js", "/scripts/api.js"],
       input: {
-        main: path.resolve(__dirname, "src/main.tsx"),
-        client: path.resolve(__dirname, "src/client/index.ts"),
+        main: path.resolve(import.meta.dirname, "src/main.tsx"),
+        client: path.resolve(import.meta.dirname, "src/client/index.ts"),
       },
       output: {
         // Output to the dist directory served by ComfyUI.
@@ -85,8 +85,10 @@ export default defineConfig(({ mode }) => ({
         },
         assetFileNames: "[name][extname]",
         // Split React into a separate vendor chunk for better caching
-        manualChunks: {
-          vendor: ["react", "react-dom"],
+        manualChunks(id) {
+          if (id.includes("/node_modules/react/") || id.includes("/node_modules/react-dom/")) {
+            return "vendor"
+          }
         },
       },
     },

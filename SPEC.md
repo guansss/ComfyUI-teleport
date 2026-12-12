@@ -33,12 +33,9 @@ ComfyUI-teleport/
     │       └── zh/
     │           └── main.json   # Chinese translations
     ├── src/
-    │   ├── main.tsx            # Entry point for React app
-    │   ├── host-rpc.ts         # Host-side RPC functions
-    │   ├── vite-env.d.ts       # Vite environment types
+    │   ├── main.tsx            # Main entry point
     │   ├── client/
     │   │   ├── client.tsx      # Client's entry point
-    │   │   ├── client-rpc.ts   # Client-side RPC functions
     │   │   └── client.css      # Client-specific styles
     │   └── utils/
     │       └── i18n.ts         # Internationalization setup
@@ -78,11 +75,11 @@ Each Teleport node has a button labeled "Open Window". When clicked, it will ope
 
 #### Frontend
 
-The frontend will use RPC (Remote Procedure Call) to communicate between the host and client windows. The RPC util is already implemented in `utils/rpc.ts` and used by `host-rpc.ts` and `client-rpc.ts`.
+The host and client windows communicate through the backend server using WebSocket connections. The host window sends image updates to the backend server, which then forwards them to the appropriate client window based on its ID. The client window sends a message to the backend server on startup to identify itself and notify the host window its presence.
 
 During development, the client window will load `client.tsx` via Vite's development server. In production, the client window will load the built `client.js` file from the `dist` directory.
 
-Each client window will have a unique ID passed from the host window. The client window will use this ID to establish a connection with the host window and receive image updates. The ID is displayed in the client window's title.
+Each client window will have a unique ID passed from the host window. The client window will use this ID to identify itself to the backend server and receive image updates for that ID. The ID is also displayed in the client window's title.
 
 When the client window is establishing the connection, it will show a loading state. Once the connection is established, it will display the image received from the host window. If the connection is lost, the client window will show a disconnected state and attempt to reconnect.
 
@@ -90,10 +87,10 @@ The displayed image will fill the entire client window. When there is no image, 
 
 The connection state indicator will be displayed in the top-right of the client window (floating above the image) when the connection is either loading or disconnected. When the connection is established, the connection state indicator will be hidden.
 
+#### Backend
+
+The backend app mounts itself onto ComfyUI's `server.PromptServer.instance.app`, which is an aiohttp web application. It sets up WebSocket routes to handle connections from both the host and client windows. The backend server maintains a mapping of client IDs to WebSocket connections and forwards image updates from the host to the appropriate client based on its ID.
+
 ## References
 
 - [ComfyUI Custom Nodes Documentation](https://docs.comfy.org/custom-nodes/overview)
-
-## Notes
-
-- No testing.

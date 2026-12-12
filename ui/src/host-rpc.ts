@@ -1,81 +1,95 @@
-import type { ClientFunctions } from "./client/client-rpc"
+import { api } from "./comfy"
 import { emitter } from "./events"
-import { RPC_CHANNEL_NAME, RPC_PING_INTERVAL_MS, WINDOW_ID } from "./shared"
-import { createHostRpc } from "./utils/rpc"
+import { encodeImage } from "./utils/image"
+import { connectWebSocket, websocketUrl } from "./utils/websocket"
 
-const latestImagesByTeleportId = new Map<string, string>()
+type RegisteredClient = { clientId: string; teleportId: string }
+type Image = string | Blob
 
-type RegisteredClient = {
-  clientId: string
-  teleportId: string
-}
+const pendingImages = new Map<string, Image>()
+let clients: RegisteredClient[] = []
 
-const clientsById = new Map<string, RegisteredClient>()
-
-function getAvailableClients() {
-  return Array.from(clientsById.values())
+export function getServerBase(): string {
+  return new URL(api.api_base, window.location.href).toString()
 }
 
 function emitClientsChanged() {
-  emitter.dispatchEvent(
-    new CustomEvent("clientsChanged", { detail: { clients: getAvailableClients() } }),
+  emitter.dispatchEvent(new CustomEvent("clientsChanged", { detail: { clients } }))
+}
+
+function isRegisteredClient(value: unknown): value is RegisteredClient {
+  if (!value || typeof value !== "object") return false
+  return (
+    "clientId" in value &&
+    typeof value.clientId === "string" &&
+    "teleportId" in value &&
+    typeof value.teleportId === "string"
   )
 }
 
-const hostFunctions = new (class HostRpc {
-  /**
-   * @returns `true` if the client is registered, `false` otherwise
-   */
-  async ping(clientId: string): Promise<boolean> {
-    const existingClient = clientsById.get(clientId)
-    if (existingClient) {
-      return true
+function flushPending() {
+  const socket = connection.socket
+  if (socket.readyState !== WebSocket.OPEN) return
+  for (const [teleportId, image] of pendingImages) {
+    let message: string | Blob
+    try {
+      message = encodeImage(image, teleportId, getServerBase())
+    } catch (error) {
+      console.error("Invalid Teleport image:", error)
+      pendingImages.delete(teleportId)
+      continue
     }
-    return false
-  }
-
-  async registerClient({ clientId, teleportId }: { clientId: string; teleportId: string }) {
-    const existingClient = clientsById.get(clientId)
-    if (!existingClient) {
-      clientsById.set(clientId, { clientId, teleportId })
-      emitClientsChanged()
-    } else {
-      const teleportChanged = existingClient.teleportId !== teleportId
-      existingClient.teleportId = teleportId
-      if (teleportChanged) {
-        emitClientsChanged()
-      }
-    }
-
-    const latestImage = latestImagesByTeleportId.get(teleportId) ?? ""
-    if (latestImage) {
-      void hostRpc.broadcast.$ignoreTimeout.$callEvent("updateImage", latestImage, teleportId)
+    try {
+      socket.send(message)
+      pendingImages.delete(teleportId)
+    } catch (error) {
+      console.error("Failed to send Teleport image:", error)
+      socket.close()
+      break
     }
   }
-})()
-
-export type HostFunctions = {
-  [K in keyof typeof hostFunctions]: (typeof hostFunctions)[K]
 }
 
-export const hostRpc = createHostRpc<ClientFunctions, HostFunctions>(
-  RPC_CHANNEL_NAME,
-  WINDOW_ID,
-  hostFunctions,
-  {
-    clientStaleTimeoutMs: RPC_PING_INTERVAL_MS + 100,
-    clientSweepIntervalMs: RPC_PING_INTERVAL_MS + 500,
-    onClientAdded() {},
-    onClientRemoved(clientId) {
-      clientsById.delete(clientId)
+const connection = connectWebSocket(websocketUrl(getServerBase(), "host"), {
+  open: () => flushPending(),
+  status(status) {
+    if (status !== "connected" && clients.length) {
+      clients = []
       emitClientsChanged()
-    },
+    }
   },
-)
+  message(event) {
+    if (typeof event.data !== "string") {
+      console.error("Unexpected Teleport host message")
+      return
+    }
+    try {
+      const message: unknown = JSON.parse(event.data)
+      if (!message || typeof message !== "object" || !("type" in message)) {
+        throw new Error("Invalid Teleport host message")
+      }
+      if (message.type === "error" && "message" in message) {
+        console.error("Teleport server error:", message.message)
+      } else if (message.type === "clients" && "clients" in message) {
+        if (!Array.isArray(message.clients) || !message.clients.every(isRegisteredClient)) {
+          throw new Error("Invalid Teleport client list")
+        }
+        clients = message.clients
+        emitClientsChanged()
+      } else {
+        throw new Error("Unknown Teleport host message")
+      }
+    } catch (error) {
+      console.error("Failed to process Teleport host message:", error)
+    }
+  },
+})
 
-export { getAvailableClients }
+export function getAvailableClients() {
+  return clients
+}
 
-export async function pushImageToClient(imageUrl: string, teleportId: string) {
-  latestImagesByTeleportId.set(teleportId, imageUrl)
-  await hostRpc.broadcast.$ignoreTimeout.$callEvent("updateImage", imageUrl, teleportId)
+export function pushImageToClient(image: Image, teleportId: string) {
+  pendingImages.set(teleportId, image)
+  flushPending()
 }

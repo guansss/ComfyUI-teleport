@@ -43,7 +43,7 @@ function ClientApp() {
 
         {status !== "connected" && (
           <div className={`teleport-client__status-badge teleport-client__status-badge--${status}`}>
-            {t.app.connecting}
+            {status === "connecting" ? t.app.connecting : t.app.disconnected}
           </div>
         )}
       </section>

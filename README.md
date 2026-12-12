@@ -8,7 +8,7 @@ ComfyUI Teleport is a custom node extension that mirrors image previews into a s
 - Node input/output: `IMAGE -> IMAGE` (pass-through).
 - Adds an `Open Teleport Window` button directly on the node.
 - Streams the latest Teleport image to a dedicated viewer window.
-- Uses `birpc` + `BroadcastChannel` to keep host and client windows synced.
+- Uses the ComfyUI server's WebSocket connections to route images by Teleport ID.
 
 ## Installation
 
@@ -40,7 +40,16 @@ npm run build
 ```
 
 Notes:
-- This repository currently targets manual verification only.
+- Use Node.js 24 for frontend development. Run `npm run test`, `npm run typecheck`,
+  and `npm run lint` from `ui`, and run Python tests with `python -m unittest discover -s tests`
+  in the project's virtual environment.
+- Viewers connect to the ComfyUI server, not directly to a host tab. Matching viewers
+  receive updates from any host connected to that server. The server keeps the latest
+  image for up to 100 IDs and 64 MiB total until it restarts. Images over 64 MiB are
+  forwarded live but not cached; images over 128 MiB are rejected.
+- Viewer URLs carry the server address used by the host. For access from another device,
+  open the host using an address reachable from that device; configure ComfyUI and any
+  reverse proxy to permit the connection.
 - `PublisherId` in `pyproject.toml` is intentionally kept as a placeholder until publishing.
 
 ## Project Structure
@@ -48,6 +57,7 @@ Notes:
 ```text
 ComfyUI-teleport/
 ├── __init__.py                 # ComfyUI node + static route registration
+├── teleport_server.py          # WebSocket relay and image cache
 ├── pyproject.toml              # Comfy registry metadata
 ├── dist/                       # Built frontend assets (generated)
 └── ui/
@@ -61,8 +71,8 @@ ComfyUI-teleport/
     │   │   ├── client.tsx      # Teleport viewer app
     │   │   └── client-rpc.ts   # Client-side RPC handlers
     │   └── utils/
-    │       ├── i18n.ts
-    │       └── rpc.ts
+    │       ├── image.ts        # Image wire format
+    │       └── websocket.ts    # Reconnecting WebSocket transport
 ```
 
 ## License

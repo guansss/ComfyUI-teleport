@@ -1,8 +1,13 @@
 import os
+from typing import TYPE_CHECKING
 
-import nodes
-import server
-from aiohttp import web
+import nodes  # pyrefly: ignore[missing-import]
+import server  # pyrefly: ignore[missing-import]
+
+if TYPE_CHECKING:
+    from teleport_server import setup_routes
+else:
+    from .teleport_server import setup_routes
 
 
 class TeleportBase:
@@ -23,7 +28,7 @@ class TeleportBase:
     OUTPUT_NODE = True
 
     def execute(self, image=None, latent=None):
-        return {"ui": {"my_custom_text": ["Update info here"]}, "result": (image, latent)}
+        return {"result": (image, latent)}
 
 
 class TeleportNext(TeleportBase):
@@ -46,6 +51,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
 
+setup_routes(server.PromptServer.instance.app)
+
 # Define the path to our extension
 workspace_path = os.path.dirname(__file__)
 dist_path = os.path.join(workspace_path, "dist")
@@ -59,7 +66,7 @@ if os.path.exists(dist_path):
 
     try:
         # Method added in https://github.com/comfyanonymous/ComfyUI/pull/8357
-        from comfy_config import config_parser
+        from comfy_config import config_parser  # pyrefly: ignore[missing-import]
 
         project_config = config_parser.extract_node_configuration(workspace_path)
         project_name = project_config.project.name

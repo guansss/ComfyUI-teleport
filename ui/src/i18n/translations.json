@@ -15,8 +15,12 @@
   },
   "app": {
     "connecting": {
-      "cn": "正在连接主窗口...",
-      "en": "Connecting to host..."
+      "cn": "正在连接服务器...",
+      "en": "Connecting to server..."
+    },
+    "disconnected": {
+      "cn": "连接已断开，正在重新连接...",
+      "en": "Disconnected. Reconnecting..."
     },
     "connected": {
       "cn": "已连接",
