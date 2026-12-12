@@ -1,26 +1,19 @@
 [project]
-name = "comfyui-teleport"
-description = "A ComfyUI extension that teleports image previews to a separate live-updating browser window."
+name = "teleport"
+description = "Sends image previews to a separate browser window."
 version = "0.1.0"
-license = {file = "LICENSE"}
-dependencies = [
-	"aiohttp",
-	"pydantic",
-]
+license = { file = "LICENSE" }
+dependencies = ["aiohttp", "pydantic"]
 
 [project.urls]
 Repository = "https://github.com/guansss/ComfyUI-teleport"
 
 # Used by Comfy Registry https://comfyregistry.org
 [tool.comfy]
-PublisherId = "your_publisher_id" # Change this to your actual publisher ID
+PublisherId = "guansss"
 DisplayName = "ComfyUI Teleport"
-Icon = ""
-includes = ["dist/"]
+includes = ["dist/", "**/*.py", "README.md", "LICENSE", "pyproject.toml"]
 
 [tool.pyrefly]
-project-includes = [
-    "**/*.py*",
-    "**/*.ipynb",
-]
+project-includes = ["**/*.py*", "**/*.ipynb"]
 search-path = ["."]

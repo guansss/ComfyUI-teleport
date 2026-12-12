@@ -1,4 +1,4 @@
-name: Teleport Build + Publish to Comfy Registry
+name: Build + Publish to Comfy Registry
 
 on:
   push:
@@ -27,6 +27,11 @@ jobs:
       run: |
         cd ui
         npm install
+    
+    - name: Run frontend tests
+      run: |
+        cd ui
+        npm run test
 
     - name: Build Teleport frontend
       run: |
