@@ -20,6 +20,12 @@ https://github.com/user-attachments/assets/ebf74280-5748-49bf-a43c-505dbfc31379
 
 Search for **ComfyUI Teleport** in ComfyUI Manager, then install it and restart ComfyUI.
 
+### Comfy CLI
+
+```bash
+comfy node install teleport
+```
+
 ### Manual installation
 
 Stop ComfyUI, open a terminal in your ComfyUI `custom_nodes` directory, and run:
@@ -108,5 +114,4 @@ Python type checking:
 
 ## License
 
-Released under the [MIT License](LICENSE).
-
+Released under [GPL-3.0 license](LICENSE).
