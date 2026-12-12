@@ -1,80 +1,112 @@
 # ComfyUI Teleport
 
-ComfyUI Teleport is a custom node extension that mirrors image previews into a separate browser window.
+ComfyUI Teleport sends image previews from a workflow to a separate browser window. It is useful for keeping the generation result visible while you adjust settings in a zoomed-in workflow, or for placing a live preview on another monitor or even another device.
+
+The preview follows the selected node and updates as each workflow run progresses.
+
+https://github.com/user-attachments/assets/ebf74280-5748-49bf-a43c-505dbfc31379
 
 ## Features
 
-- Adds a `Teleport` node to ComfyUI workflows.
-- Node input/output: `IMAGE -> IMAGE` (pass-through).
-- Adds an `Open Teleport Window` button directly on the node.
-- Streams the latest Teleport image to a dedicated viewer window.
-- Uses the ComfyUI server's WebSocket connections to route images by Teleport ID.
+- Two Teleport nodes:
+  - **Teleport Next** watches the node connected to its output.
+  - **Teleport Previous** watches the node connected to its input.
+- Optional `IMAGE` and `LATENT` pass-through inputs and outputs.
+- A separate, live-updating viewer window for each Teleport ID.
 
 ## Installation
 
-### Manual Installation
+### ComfyUI Manager
+
+Search for **ComfyUI Teleport** in ComfyUI Manager, then install it and restart ComfyUI.
+
+### Manual installation
+
+Stop ComfyUI, open a terminal in your ComfyUI `custom_nodes` directory, and run:
 
 ```bash
-cd ComfyUI/custom_nodes
 git clone https://github.com/guansss/ComfyUI-teleport.git
-cd ComfyUI-teleport/ui
-npm install
-npm run build
+cd ComfyUI-teleport
 ```
 
-Restart ComfyUI after build completes.
-
-## Usage
-
-1. Add the `Teleport` node to your workflow.
-2. Connect an image output into the Teleport node input.
-3. Click `Open Teleport Window` on the node.
-4. Run the workflow. The separate Teleport window updates with the latest image.
-
-## Development
+Build the frontend from source. Node.js 24 is recommended:
 
 ```bash
 cd ui
 npm install
 npm run build
+cd ..
 ```
 
-Notes:
-- Use Node.js 24 for frontend development. Run `npm run test`, `npm run typecheck`,
-  and `npm run lint` from `ui`, and run Python tests with `python -m unittest discover -s tests`
-  in the project's virtual environment.
-- Viewers connect to the ComfyUI server, not directly to a host tab. Matching viewers
-  receive updates from any host connected to that server. The server keeps the latest
-  image for up to 100 IDs and 64 MiB total until it restarts. Images over 64 MiB are
-  forwarded live but not cached; images over 128 MiB are rejected.
-- Viewer URLs carry the server address used by the host. For access from another device,
-  open the host using an address reachable from that device; configure ComfyUI and any
-  reverse proxy to permit the connection.
-- `PublisherId` in `pyproject.toml` is intentionally kept as a placeholder until publishing.
+Start ComfyUI again. The **Teleport** nodes should appear in the Add Node menu.
 
-## Project Structure
+## How to use
 
-```text
-ComfyUI-teleport/
-├── __init__.py                 # ComfyUI node + static route registration
-├── teleport_server.py          # WebSocket relay and image cache
-├── pyproject.toml              # Comfy registry metadata
-├── dist/                       # Built frontend assets (generated)
-└── ui/
-    ├── public/
-    │   ├── client.html         # Viewer window shell
-    │   └── locales/
-    ├── src/
-    │   ├── main.tsx            # Teleport node frontend hooks
-    │   ├── host-rpc.ts         # Host-side RPC bridge
-    │   ├── client/
-    │   │   ├── client.tsx      # Teleport viewer app
-    │   │   └── client-rpc.ts   # Client-side RPC handlers
-    │   └── utils/
-    │       ├── image.ts        # Image wire format
-    │       └── websocket.ts    # Reconnecting WebSocket transport
+1. Add **Teleport Next** or **Teleport Previous** to the workflow.
+2. Connect the node to the part of the workflow whose preview you want to show.
+   - Use **Teleport Next** to watch the node that is connected to the Teleport node's output.
+   - Use **Teleport Previous** to watch the node that provides the Teleport node's input.
+3. Leave the Teleport node's `ID` as the generated value, or enter a custom name.
+4. Click **Open Window** on the Teleport node.
+5. Queue the workflow. The browser window updates whenever the watched node produces a preview.
+
+The Teleport nodes pass data through without changing it. `Teleport Next` and `Teleport Previous` primarily decide which neighboring node supplies the preview.
+
+### Node inputs and outputs
+
+Each Teleport node has optional `IMAGE` and `LATENT` inputs and outputs, which pass the corresponding data through without modification.
+
+Choosing which types of inputs and outputs doesn't matter. As long as the Teleport node is connected to a target node that has image previews, the Teleport node will be able to display them.
+
+### Teleport IDs
+
+Every Teleport node has an `ID` field. Nodes with the same ID all send to the same viewer windows, so you can open several windows for one preview or give each preview a separate ID.
+
+The ID will appear in the viewer window's title.
+
+## Remote viewing
+
+Viewer windows connect to the ComfyUI server over WebSocket. Open ComfyUI using a server address that is reachable from the device where you want to view the preview.
+
+If you connect through a LAN address, hostname, VPN, or reverse proxy, make sure:
+
+- ComfyUI can be accessed over LAN (by launching it with the `--listen` flag);
+- the viewer device can reach the ComfyUI server;
+- the server port or reverse proxy WebSocket route is accessible;
+- the proxy forwards `/api/teleport/ws/host` and `/api/teleport/ws/client`; and
+- the proxy does not block WebSocket upgrade requests.
+
+ComfyUI Teleport caches the latest preview for up to 100 IDs and 64 MiB in total while the server is running. Reopening a viewer restores that cached preview when available. Cached entries are cleared when ComfyUI restarts. Live images larger than 128 MiB are rejected.
+
+## Development
+
+The frontend is a Vite + React application in `ui/`.
+
+```bash
+cd ui
+npm install
+npm run dev
+npm run build
+npm run test
+npm run typecheck
+npm run lint
+```
+
+Run frontend commands from `ui`. Use Node.js 24 for development.
+
+Python tests use the repository virtual environment:
+
+```bash
+.venv/Scripts/python.exe -m unittest discover -s tests
+```
+
+Python type checking:
+
+```bash
+.venv/Scripts/pyrefly.exe check
 ```
 
 ## License
 
-MIT
+Released under the [MIT License](LICENSE).
+
