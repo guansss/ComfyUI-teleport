@@ -66,23 +66,14 @@ export default defineConfig(({ mode }) => ({
       external: ["/scripts/app.js", "/scripts/api.js"],
       input: {
         main: path.resolve(import.meta.dirname, "src/main.tsx"),
-        client: path.resolve(import.meta.dirname, "src/client/index.ts"),
+        client: path.resolve(import.meta.dirname, "src/client/client.tsx"),
       },
       output: {
         // Output to the dist directory served by ComfyUI.
         dir: "../dist",
-        entryFileNames: "[name].js",
-        chunkFileNames: (chunk) => {
-          if (chunk.isDynamicEntry) {
-            // ComfyUI automatically loads every .js file in the dist directory, which causes the client code
-            // to also be loaded in the host window. Luckily, .mjs files will not be loaded, so we can use this
-            // for dynamic chunks (the ones that will be imported by import() statement). If at some point
-            // ComfyUI starts auto-loading .mjs files, we may need to change this to a custom extension like .dynamicjs
-            // and fetch the dynamic chunks manually in the client code.
-            return "[name]-[hash].mjs"
-          }
-          return "[name]-[hash].js"
-        },
+        // ComfyUI auto-loads .js files, so only the host entry should use that extension.
+        entryFileNames: (chunk) => (chunk.name === "main" ? "[name].js" : "[name].mjs"),
+        chunkFileNames: "[name]-[hash].mjs",
         assetFileNames: "[name][extname]",
         // Split React into a separate vendor chunk for better caching
         manualChunks(id) {

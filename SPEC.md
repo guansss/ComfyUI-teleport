@@ -77,7 +77,7 @@ Each Teleport node has a button labeled "Open Window". When clicked, it will ope
 
 The host and client windows communicate through the backend server using WebSocket connections. The host window sends image updates to the backend server, which then forwards them to the appropriate client window based on its ID. The client window sends a message to the backend server on startup to identify itself and notify the host window its presence.
 
-During development, the client window will load `client.tsx` via Vite's development server. In production, the client window will load the built `client.js` file from the `dist` directory.
+During development, the client window will load `client.tsx` via Vite's development server. In production, the client window will load the built `client.mjs` file from the `dist` directory.
 
 Each client window will have a unique ID passed from the host window. The client window will use this ID to identify itself to the backend server and receive image updates for that ID. The ID is also displayed in the client window's title.
 
