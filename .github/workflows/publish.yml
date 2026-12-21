@@ -38,8 +38,36 @@ jobs:
         cd ui
         npm run build
 
+    - name: Prepare changelog
+      id: changelog
+      run: |
+        python3 - <<'PY'
+        import os
+        import re
+        import tomllib
+        from pathlib import Path
+        from uuid import uuid4
+
+        version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+        changelog = Path("docs/CHANGELOG.md").read_text()
+        heading = re.search(rf"(?m)^##\s+v?{re.escape(version)}\s*$", changelog)
+        if heading is None:
+            raise SystemExit(f"Changelog entry for version {version} was not found")
+
+        remainder = changelog[heading.end():]
+        next_heading = re.search(r"(?m)^##\s+", remainder)
+        text = remainder[:next_heading.start() if next_heading else None].strip()
+        if not text:
+            raise SystemExit(f"Changelog entry for version {version} is empty")
+
+        delimiter = f"CHANGELOG_{uuid4().hex}"
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            output.write(f"text<<{delimiter}\n{text}\n{delimiter}\n")
+
     - name: Publish Custom Node
       uses: Comfy-Org/publish-node-action@main
       with:
         personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
         skip_checkout: 'true'
+      env:
+        COMFY_NODE_CHANGELOG: ${{ steps.changelog.outputs.text }}
