@@ -6,7 +6,7 @@ import {
   pushImageToClient,
   setAvailableTeleportIds,
 } from "./host-rpc"
-import { FALLBACK_TELEPORT_ID } from "./shared"
+import { FALLBACK_TELEPORT_ID, generateTeleportId } from "./shared"
 import { intercept } from "./utils/object"
 import type {
   ComfyApp,
@@ -44,23 +44,6 @@ function scheduleIdsUpdate() {
 interface PreviewNodeInfo {
   graphId?: string
   teleportNodeId?: string
-}
-
-function generateTeleportId(existingIds?: string[]): string {
-  let nextTeleportId = 1
-  let letters = ""
-  do {
-    let value = nextTeleportId
-    nextTeleportId += 1
-
-    letters = ""
-    do {
-      value -= 1
-      letters = String.fromCharCode(65 + (value % 26)) + letters
-      value = Math.floor(value / 26)
-    } while (value > 0)
-  } while (existingIds?.includes(letters))
-  return letters
 }
 
 function getClientWindowUrl(teleportId: string): string {

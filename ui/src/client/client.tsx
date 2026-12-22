@@ -122,13 +122,13 @@ function ClientApp() {
             >
               {!ids.includes(teleportId) && (
                 <option value={teleportId}>
-                  {teleportId || t.app.defaultId}
+                  {teleportId}
                   {idsStatus === "ready" && ` (${t.app.unavailable})`}
                 </option>
               )}
               {ids.map((id) => (
                 <option key={id} value={id}>
-                  {id || t.app.defaultId}
+                  {id}
                 </option>
               ))}
             </select>

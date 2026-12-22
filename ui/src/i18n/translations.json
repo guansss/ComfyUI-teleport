@@ -50,10 +50,6 @@
       "cn": "传送 ID",
       "en": "Teleport ID"
     },
-    "defaultId": {
-      "cn": "默认（空）",
-      "en": "Default (empty)"
-    },
     "unavailable": {
       "cn": "不可用",
       "en": "Unavailable"

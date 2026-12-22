@@ -9,8 +9,25 @@ function createWindowId() {
 }
 
 export const WINDOW_ID = createWindowId()
-export const FALLBACK_TELEPORT_ID = ""
+export const FALLBACK_TELEPORT_ID = generateTeleportId()
 
 export function getWebDir() {
   return `/extensions/${__EXTENSION_NAME__}`
+}
+
+export function generateTeleportId(existingIds?: string[]): string {
+  let nextTeleportId = 1
+  let letters = ""
+  do {
+    let value = nextTeleportId
+    nextTeleportId += 1
+
+    letters = ""
+    do {
+      value -= 1
+      letters = String.fromCharCode(65 + (value % 26)) + letters
+      value = Math.floor(value / 26)
+    } while (value > 0)
+  } while (existingIds?.includes(letters))
+  return letters
 }
