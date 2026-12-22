@@ -1,5 +1,6 @@
+import { MAX_HEADER_BYTES, type TeleportMessage } from "./websocket"
+
 const MAX_IMAGE_BYTES = 128 * 1024 * 1024
-const MAX_HEADER_BYTES = 16 * 1024
 
 export function encodeImage(image: string | Blob, teleportId: string, serverBase: string) {
   if (typeof image === "string") {
@@ -25,48 +26,23 @@ export function encodeImage(image: string | Blob, teleportId: string, serverBase
   return new Blob([length, header, image])
 }
 
-export function decodeImage(data: unknown, serverBase: string): string | Blob {
-  if (typeof data === "string") {
-    const message: unknown = JSON.parse(data)
-    if (!message || typeof message !== "object" || !("type" in message)) {
-      throw new Error("Invalid Teleport message")
-    }
-    if (message.type === "error" && "message" in message) {
-      throw new Error(String(message.message))
-    }
+export function decodeImage(message: TeleportMessage, serverBase: string): string | Blob {
+  if (message.type !== "image") throw new Error("Invalid Teleport image message")
+  if (message.payload === undefined) {
+    const header = message.header
     if (
-      message.type !== "image" ||
-      !("url" in message) ||
-      typeof message.url !== "string" ||
-      !message.url.startsWith("/") ||
-      message.url.startsWith("//") ||
-      message.url.includes("\\")
+      typeof header.url !== "string" ||
+      !header.url.startsWith("/") ||
+      header.url.startsWith("//") ||
+      header.url.includes("\\")
     ) {
       throw new Error("Invalid Teleport image URL")
     }
-    return new URL(message.url, serverBase).toString()
+    return new URL(header.url, serverBase).toString()
   }
-  if (data instanceof ArrayBuffer) {
-    if (data.byteLength < 4) throw new Error("Invalid Teleport image frame")
-    const headerLength = new DataView(data).getUint32(0)
-    if (headerLength > MAX_HEADER_BYTES || headerLength + 4 > data.byteLength) {
-      throw new Error("Invalid Teleport image frame header")
-    }
-    const header: unknown = JSON.parse(
-      new TextDecoder().decode(new Uint8Array(data, 4, headerLength)),
-    )
-    if (
-      !header ||
-      typeof header !== "object" ||
-      !("type" in header) ||
-      header.type !== "image" ||
-      !("mime" in header) ||
-      typeof header.mime !== "string" ||
-      !header.mime.startsWith("image/")
-    ) {
-      throw new Error("Invalid Teleport image frame header")
-    }
-    return new Blob([data.slice(headerLength + 4)], { type: header.mime })
+  const mime = message.header.mime
+  if (typeof mime !== "string" || !mime.startsWith("image/")) {
+    throw new Error("Invalid Teleport image frame header")
   }
-  throw new Error("Unexpected Teleport message")
+  return new Blob([message.payload], { type: mime })
 }

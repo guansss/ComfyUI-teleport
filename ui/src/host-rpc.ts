@@ -8,6 +8,7 @@ type Image = string | Blob
 
 const pendingImages = new Map<string, Image>()
 let clients: RegisteredClient[] = []
+let teleportIds: string[] | undefined
 
 export function getServerBase(): string {
   return new URL(api.api_base, window.location.href).toString()
@@ -50,8 +51,21 @@ function flushPending() {
   }
 }
 
+function sendTeleportIds() {
+  if (!teleportIds || connection.socket.readyState !== WebSocket.OPEN) return
+  try {
+    connection.socket.send(JSON.stringify({ type: "ids", ids: teleportIds }))
+  } catch (error) {
+    console.error("Failed to send Teleport IDs:", error)
+    connection.socket.close()
+  }
+}
+
 const connection = connectWebSocket(websocketUrl(getServerBase(), "host"), {
-  open: () => flushPending(),
+  open() {
+    sendTeleportIds()
+    flushPending()
+  },
   status(status) {
     if (status !== "connected" && clients.length) {
       clients = []
@@ -87,6 +101,19 @@ const connection = connectWebSocket(websocketUrl(getServerBase(), "host"), {
 
 export function getAvailableClients() {
   return clients
+}
+
+export function setAvailableTeleportIds(ids: string[]) {
+  const next = [...new Set(ids)].sort()
+  if (
+    teleportIds &&
+    next.length === teleportIds.length &&
+    next.every((id, i) => id === teleportIds?.[i])
+  ) {
+    return
+  }
+  teleportIds = next
+  sendTeleportIds()
 }
 
 export function pushImageToClient(image: Image, teleportId: string) {

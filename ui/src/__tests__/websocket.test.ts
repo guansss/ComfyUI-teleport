@@ -1,5 +1,5 @@
 import { decodeImage, encodeImage } from "../utils/image"
-import { connectWebSocket, websocketUrl } from "../utils/websocket"
+import { connectWebSocket, decodeMessage, websocketUrl } from "../utils/websocket"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 class MockWebSocket {
@@ -84,14 +84,17 @@ describe("image transport", () => {
       "https://server.example/proxy/",
     )
     expect(typeof message).toBe("string")
-    expect(decodeImage(message, "https://server.example/proxy/")).toBe(
+    expect(decodeImage(decodeMessage(message), "https://server.example/proxy/")).toBe(
       "https://server.example/proxy/view?filename=a",
     )
     expect(() =>
       encodeImage("https://elsewhere.example/a", "A", "https://server.example/"),
     ).toThrow()
     expect(() =>
-      decodeImage('{"type":"image","url":"/\\\\elsewhere.example/a"}', "https://server.example/"),
+      decodeImage(
+        decodeMessage('{"type":"image","url":"/\\\\elsewhere.example/a"}'),
+        "https://server.example/",
+      ),
     ).toThrow()
   })
 
@@ -99,7 +102,10 @@ describe("image transport", () => {
     const preview = new Blob(["preview"], { type: "image/jpeg" })
     const frame = encodeImage(preview, "A", "https://server.example/")
     expect(frame).toBeInstanceOf(Blob)
-    const decoded = decodeImage(await (frame as Blob).arrayBuffer(), "https://server.example/")
+    const decoded = decodeImage(
+      decodeMessage(await (frame as Blob).arrayBuffer()),
+      "https://server.example/",
+    )
     expect(decoded).toBeInstanceOf(Blob)
     expect((decoded as Blob).type).toBe("image/jpeg")
     expect(await (decoded as Blob).text()).toBe("preview")

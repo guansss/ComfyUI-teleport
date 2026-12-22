@@ -80,6 +80,8 @@ class CacheTests(unittest.TestCase):
         paths = {route.resource.canonical for route in app.router.routes() if route.resource}
         self.assertIn("/teleport/ws/host", paths)
         self.assertIn("/teleport/ws/client", paths)
+        self.assertNotIn("/teleport/ws/ids", paths)
+        self.assertNotIn("/teleport/ids", paths)
 
     def test_lru_limits_and_oversized_invalidation(self):
         relay = TeleportRelay(cache_bytes=5, cache_ids=2)
@@ -146,12 +148,14 @@ class CacheTests(unittest.TestCase):
         relay = TeleportRelay()
         host = FakeSocket()
         relay.hosts.add(cast(web.WebSocketResponse, host))
+        relay.host_ids[cast(web.WebSocketResponse, host)] = {"B", "A"}
         relay.cache_update("A", ImageUpdate("cached", 6))
         registration = json.dumps({"type": "register", "clientId": "one", "teleportId": "A"})
         client = FakeSocket([WSMessage(WSMsgType.TEXT, registration, None)])
         with patch("teleport_server.web.WebSocketResponse", return_value=client):
             run_without_loop(relay.client(Mock(spec=web.Request)))
-        self.assertEqual(client.sent, ["cached"])
+        self.assertEqual(json.loads(client.sent[0]), {"type": "ids", "ids": ["A", "B"]})
+        self.assertEqual(client.sent[1], "cached")
         self.assertEqual(json.loads(host.sent[0])["clients"], [{"clientId": "one", "teleportId": "A"}])
         self.assertEqual(json.loads(host.sent[1])["clients"], [])
         self.assertEqual(relay.clients, {})
@@ -172,6 +176,30 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(relay.cache["A"].message, frame)
         self.assertEqual(relay.hosts, set())
 
+    def test_host_id_snapshots_merge_and_are_removed_on_disconnect(self):
+        relay = TeleportRelay()
+        other = FakeSocket()
+        watcher = FakeSocket()
+        second_watcher = FakeSocket()
+        relay.host_ids[cast(web.WebSocketResponse, other)] = {"B", "C"}
+        relay.clients[cast(web.WebSocketResponse, watcher)] = ("watcher", "A")
+        relay.clients[cast(web.WebSocketResponse, second_watcher)] = ("watcher2", "other")
+        messages = [
+            WSMessage(WSMsgType.TEXT, json.dumps({"type": "ids", "ids": ["B", "A", "A"]}), None),
+            WSMessage(WSMsgType.TEXT, json.dumps({"type": "ids", "ids": ["D"]}), None),
+            WSMessage(WSMsgType.TEXT, json.dumps({"type": "ids", "ids": [1]}), None),
+        ]
+        host = FakeSocket(messages)
+        with patch("teleport_server.web.WebSocketResponse", return_value=host):
+            run_without_loop(relay.host(Mock(spec=web.Request)))
+        self.assertEqual(
+            [json.loads(message)["ids"] for message in watcher.sent],
+            [["A", "B", "C"], ["B", "C", "D"], ["B", "C"]],
+        )
+        self.assertEqual(second_watcher.sent, watcher.sent)
+        self.assertEqual(json.loads(host.sent[-1])["type"], "error")
+        self.assertEqual(relay.active_ids(), ["B", "C"])
+
     def test_oversized_cache_entry_is_forwarded_but_not_replayed(self):
         relay = TeleportRelay(cache_bytes=3)
         viewer = FakeSocket()
@@ -188,7 +216,8 @@ class CacheTests(unittest.TestCase):
         newcomer = FakeSocket([WSMessage(WSMsgType.TEXT, registration, None)])
         with patch("teleport_server.web.WebSocketResponse", return_value=newcomer):
             run_without_loop(relay.client(Mock(spec=web.Request)))
-        self.assertEqual(newcomer.sent, [])
+        self.assertEqual(json.loads(newcomer.sent[0]), {"type": "ids", "ids": []})
+        self.assertEqual(len(newcomer.sent), 1)
 
 
 class RelayTests(unittest.IsolatedAsyncioTestCase):
@@ -222,6 +251,7 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         await socket.send_json(
             {"type": "register", "clientId": client_id, "teleportId": teleport_id}
         )
+        self.assertEqual((await self.receive_json(socket))["type"], "ids")
         return socket
 
     async def test_routing_multiple_hosts_viewers_replay_and_disconnect(self):
@@ -291,3 +321,30 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("teleport_server", level="WARNING"):
             self.assertFalse(await self.relay.send(socket, "message"))
         socket.close.assert_awaited_once()
+
+    async def test_active_ids_union_updates_and_disconnect(self):
+        watcher = await self.viewer("watcher", "A")
+        first = await self.host()
+        second = await self.host()
+        await self.receive_json(first)
+
+        await first.send_json({"type": "ids", "ids": ["B", "A", "A"]})
+        self.assertEqual((await self.receive_json(watcher))["ids"], ["A", "B"])
+        await second.send_json({"type": "ids", "ids": ["B", "C"]})
+        self.assertEqual((await self.receive_json(watcher))["ids"], ["A", "B", "C"])
+        await first.send_json({"type": "ids", "ids": ["D"]})
+        self.assertEqual((await self.receive_json(watcher))["ids"], ["B", "C", "D"])
+        await second.close()
+        self.assertEqual((await self.receive_json(watcher))["ids"], ["D"])
+        await first.close()
+        self.assertEqual((await self.receive_json(watcher))["ids"], [])
+
+    async def test_invalid_id_snapshot_preserves_previous_ids(self):
+        host = await self.host()
+        watcher = await self.viewer("watcher", "A")
+        await self.receive_json(host)
+        await host.send_json({"type": "ids", "ids": ["A"]})
+        await self.receive_json(watcher)
+        await host.send_json({"type": "ids", "ids": ["B", 1]})
+        self.assertEqual((await self.receive_json(host))["type"], "error")
+        self.assertEqual(self.relay.active_ids(), ["A"])

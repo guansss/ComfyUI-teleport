@@ -29,6 +29,50 @@
     "waiting": {
       "cn": "等待图像流...",
       "en": "Waiting for image stream..."
+    },
+    "openControls": {
+      "cn": "切换控制面板",
+      "en": "Toggle control panel"
+    },
+    "controls": {
+      "cn": "控制面板",
+      "en": "Control panel"
+    },
+    "status": {
+      "cn": "连接状态",
+      "en": "Connection"
+    },
+    "server": {
+      "cn": "中继服务器",
+      "en": "Relay server"
+    },
+    "teleportId": {
+      "cn": "传送 ID",
+      "en": "Teleport ID"
+    },
+    "defaultId": {
+      "cn": "默认（空）",
+      "en": "Default (empty)"
+    },
+    "unavailable": {
+      "cn": "不可用",
+      "en": "Unavailable"
+    },
+    "loadingIds": {
+      "cn": "正在加载 ID...",
+      "en": "Loading IDs..."
+    },
+    "idsDisconnected": {
+      "cn": "ID 列表已断开，正在重新连接...",
+      "en": "ID list disconnected. Reconnecting..."
+    },
+    "idsError": {
+      "cn": "无法加载 ID 列表。",
+      "en": "Failed to load the ID list."
+    },
+    "noIds": {
+      "cn": "没有可用的传送 ID。",
+      "en": "No active Teleport IDs."
     }
   }
 }

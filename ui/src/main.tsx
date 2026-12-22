@@ -1,6 +1,11 @@
-import { api, app, buildImageUrls, getNodeByExecutionId } from "./comfy"
+import { api, app, buildImageUrls, getNodeByExecutionId, walkGraph } from "./comfy"
 import { emitter, Events } from "./events"
-import { getAvailableClients, getServerBase, pushImageToClient } from "./host-rpc"
+import {
+  getAvailableClients,
+  getServerBase,
+  pushImageToClient,
+  setAvailableTeleportIds,
+} from "./host-rpc"
 import { FALLBACK_TELEPORT_ID } from "./shared"
 import { intercept } from "./utils/object"
 import type {
@@ -21,6 +26,20 @@ const SLOT_TYPE_OUTPUT = 2
 
 const promptToWorkflowMap = new Map<string, string>()
 const previewNodes: Record<string, PreviewNodeInfo> = {}
+let idsUpdate: ReturnType<typeof setTimeout> | undefined
+
+function scheduleIdsUpdate() {
+  clearTimeout(idsUpdate)
+  idsUpdate = setTimeout(() => {
+    const ids: string[] = []
+    if (app.isGraphReady) {
+      walkGraph(app.rootGraph, (node) => {
+        if (isTeleportNode(node)) ids.push(getTeleportId(node) ?? FALLBACK_TELEPORT_ID)
+      })
+    }
+    setAvailableTeleportIds(ids)
+  }, 100)
+}
 
 interface PreviewNodeInfo {
   graphId?: string
@@ -78,6 +97,7 @@ function buildTeleportIdWidget(node: LGraphNode) {
     "ID",
     defaultId,
     (value) => {
+      scheduleIdsUpdate()
       emitter.dispatchEvent(
         new CustomEvent("teleportIdChanged", {
           detail: { nodeId: node.id, teleportId: String(value) },
@@ -287,10 +307,17 @@ async function initialize() {
   app.registerExtension({
     name: "ComfyUI.Teleport",
     nodeCreated(node) {
-      if (!isTeleportNode(node)) return
-      patchTeleportNode(node)
+      if (isTeleportNode(node)) patchTeleportNode(node)
+      intercept(node, "onRemoved", (fn) => {
+        fn?.()
+        scheduleIdsUpdate()
+      })
+      scheduleIdsUpdate()
     },
+    afterLoadGraph: scheduleIdsUpdate,
+    afterConfigureGraph: scheduleIdsUpdate,
   })
+  scheduleIdsUpdate()
 
   intercept(api, "queuePrompt", async function (fn) {
     const result = await fn()

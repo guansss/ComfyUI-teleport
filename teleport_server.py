@@ -27,6 +27,7 @@ class TeleportRelay:
         self, cache_bytes: int = MAX_CACHE_BYTES, cache_ids: int = MAX_CACHE_IDS
     ):
         self.hosts: set[web.WebSocketResponse] = set()
+        self.host_ids: dict[web.WebSocketResponse, set[str]] = {}
         self.clients: dict[web.WebSocketResponse, tuple[str, str]] = {}
         self.cache: OrderedDict[str, ImageUpdate] = OrderedDict()
         self.cache_size = 0
@@ -57,6 +58,15 @@ class TeleportRelay:
             }
         )
         await asyncio.gather(*(self.send(host, message) for host in tuple(self.hosts)))
+
+    def active_ids(self) -> list[str]:
+        return sorted(set().union(*self.host_ids.values()))
+
+    async def notify_ids(self):
+        message = json.dumps({"type": "ids", "ids": self.active_ids()})
+        await asyncio.gather(
+            *(self.send(socket, message) for socket in tuple(self.clients))
+        )
 
     def cache_update(self, teleport_id: str, update: ImageUpdate):
         old = self.cache.pop(teleport_id, None)
@@ -92,12 +102,33 @@ class TeleportRelay:
         try:
             async for message in socket:
                 try:
+                    if message.type == WSMsgType.TEXT:
+                        try:
+                            data = json.loads(message.data)
+                        except json.JSONDecodeError as exc:
+                            raise ValueError("Invalid host message") from exc
+                        if isinstance(data, dict) and data.get("type") == "ids":
+                            ids = data.get("ids")
+                            if not isinstance(ids, list):
+                                raise ValueError("Invalid Teleport ID list")
+                            validated = {validate_id(value) for value in ids}
+                            async with self.lock:
+                                previous = self.active_ids()
+                                self.host_ids[socket] = validated
+                                if self.active_ids() != previous:
+                                    await self.notify_ids()
+                            continue
                     teleport_id, update = parse_image_message(message)
                     await self.publish(teleport_id, update)
                 except ValueError as exc:
                     await self.send(socket, json.dumps({"type": "error", "message": str(exc)}))
         finally:
-            self.hosts.discard(socket)
+            async with self.lock:
+                previous = self.active_ids()
+                self.hosts.discard(socket)
+                self.host_ids.pop(socket, None)
+                if self.active_ids() != previous:
+                    await self.notify_ids()
         return socket
 
     async def client(self, request: web.Request) -> web.WebSocketResponse:
@@ -115,6 +146,7 @@ class TeleportRelay:
                     teleport_id = validate_id(registration.get("teleportId"))
                     async with self.lock:
                         self.clients[socket] = (client_id, teleport_id)
+                        await self.send(socket, json.dumps({"type": "ids", "ids": self.active_ids()}))
                         cached = self.cache.get(teleport_id)
                         if cached is not None:
                             self.cache.move_to_end(teleport_id)

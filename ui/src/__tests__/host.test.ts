@@ -82,3 +82,19 @@ it("retries an image when sending fails during a disconnect", async () => {
   expect(second.sent).toEqual(['{"type":"image","teleportId":"A","url":"/proxy/view?image"}'])
   error.mockRestore()
 })
+
+it("advertises deduplicated IDs and resends the latest snapshot on reconnect", async () => {
+  const { setAvailableTeleportIds } = await import("../host-rpc")
+  const first = MockWebSocket.instances[0]
+  setAvailableTeleportIds(["B", "A", "A"])
+  first.open()
+  expect(first.sent).toEqual(['{"type":"ids","ids":["A","B"]}'])
+  setAvailableTeleportIds(["A", "B"])
+  expect(first.sent).toHaveLength(1)
+  first.close()
+  setAvailableTeleportIds(["C"])
+  vi.advanceTimersByTime(1000)
+  const second = MockWebSocket.instances[1]
+  second.open()
+  expect(second.sent).toEqual(['{"type":"ids","ids":["C"]}'])
+})

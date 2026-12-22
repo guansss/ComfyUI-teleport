@@ -70,6 +70,8 @@ Every Teleport node has an `ID` field. Nodes with the same ID all send to the sa
 
 The ID will appear in the viewer window's title.
 
+Use the three-dot control in the viewer to see connection details and switch to an active Teleport ID. The list includes IDs from the active workflows of connected hosts, including nested subgraphs.
+
 ## Remote viewing
 
 Viewer windows connect to the ComfyUI server over WebSocket. Open ComfyUI using a server address that is reachable from the device where you want to view the preview.

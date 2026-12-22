@@ -1,4 +1,39 @@
 export type ConnectionStatus = "connecting" | "connected" | "disconnected"
+export const MAX_HEADER_BYTES = 16 * 1024
+
+export type TeleportMessage = {
+  type: string
+  header: Record<string, unknown>
+  payload?: ArrayBuffer
+}
+
+export function decodeMessage(data: unknown): TeleportMessage {
+  let header: unknown
+  let payload: ArrayBuffer | undefined
+  if (typeof data === "string") {
+    header = JSON.parse(data)
+  } else if (data instanceof ArrayBuffer) {
+    if (data.byteLength < 4) throw new Error("Invalid Teleport frame")
+    const headerLength = new DataView(data).getUint32(0)
+    if (headerLength > MAX_HEADER_BYTES || headerLength + 4 > data.byteLength) {
+      throw new Error("Invalid Teleport frame header")
+    }
+    header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, headerLength)))
+    payload = data.slice(headerLength + 4)
+  } else {
+    throw new Error("Unexpected Teleport message")
+  }
+  if (
+    !header ||
+    typeof header !== "object" ||
+    Array.isArray(header) ||
+    !("type" in header) ||
+    typeof header.type !== "string"
+  ) {
+    throw new Error("Invalid Teleport message header")
+  }
+  return { type: header.type, header, payload }
+}
 
 export function websocketUrl(base: string, role: "host" | "client"): string {
   const url = new URL(`teleport/ws/${role}`, base)
