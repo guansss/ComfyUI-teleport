@@ -54,7 +54,7 @@ afterEach(() => {
 it("keeps the newest pending image per ID and flushes it after reconnect", async () => {
   const { pushImageToClient } = await import("../host-rpc")
   const first = MockWebSocket.instances[0]
-  expect(first.url).toBe("wss://server.example/proxy/api/teleport/ws/host")
+  expect(first.url).toBe("wss://server.example/proxy/teleport/ws/host")
   pushImageToClient("/proxy/view?old", "A")
   pushImageToClient("/proxy/view?new", "A")
   first.open()

@@ -1,7 +1,7 @@
 import { api, app, buildImageUrls, getNodeByExecutionId } from "./comfy"
 import { emitter, Events } from "./events"
 import { getAvailableClients, getServerBase, pushImageToClient } from "./host-rpc"
-import { FALLBACK_TELEPORT_ID, getWebDir } from "./shared"
+import { FALLBACK_TELEPORT_ID } from "./shared"
 import { intercept } from "./utils/object"
 import type {
   ComfyApp,
@@ -45,7 +45,7 @@ function generateTeleportId(existingIds?: string[]): string {
 }
 
 function getClientWindowUrl(teleportId: string): string {
-  const url = new URL(`${getWebDir()}/client.html`, window.location.href)
+  const url = new URL(`/teleport`, window.location.href)
   url.searchParams.set("teleportId", teleportId)
   url.searchParams.set("server", getServerBase())
   return url.toString()

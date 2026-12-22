@@ -183,8 +183,16 @@ def parse_image_message(message: WSMessage) -> tuple[str, ImageUpdate]:
     raise ValueError("Unsupported WebSocket message")
 
 
-def setup_routes(app: web.Application) -> TeleportRelay:
+def setup_routes(routes: web.RouteTableDef, extension_name: str = "teleport") -> TeleportRelay:
     relay = TeleportRelay()
-    app.router.add_get("/api/teleport/ws/host", relay.host)
-    app.router.add_get("/api/teleport/ws/client", relay.client)
+
+    async def teleport_index(request: web.Request) -> web.HTTPFound:
+        location = f"/extensions/{extension_name}/client.html"
+        if request.rel_url.query_string:
+            location = f"{location}?{request.rel_url.query_string}"
+        return web.HTTPFound(location)
+
+    routes.get("/teleport")(teleport_index)
+    routes.get("/teleport/ws/host")(relay.host)
+    routes.get("/teleport/ws/client")(relay.client)
     return relay

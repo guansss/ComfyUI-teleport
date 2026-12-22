@@ -1,7 +1,7 @@
 export type ConnectionStatus = "connecting" | "connected" | "disconnected"
 
 export function websocketUrl(base: string, role: "host" | "client"): string {
-  const url = new URL(`api/teleport/ws/${role}`, base)
+  const url = new URL(`teleport/ws/${role}`, base)
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
   return url.toString()
 }

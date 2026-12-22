@@ -72,12 +72,14 @@ class FakeSocket:
 
 
 class CacheTests(unittest.TestCase):
-    def test_websocket_routes_use_api_prefix(self):
+    def test_websocket_routes_use_teleport_prefix(self):
         app = web.Application()
-        setup_routes(app)
+        routes = web.RouteTableDef()
+        setup_routes(routes)
+        app.add_routes(routes)
         paths = {route.resource.canonical for route in app.router.routes() if route.resource}
-        self.assertIn("/api/teleport/ws/host", paths)
-        self.assertIn("/api/teleport/ws/client", paths)
+        self.assertIn("/teleport/ws/host", paths)
+        self.assertIn("/teleport/ws/client", paths)
 
     def test_lru_limits_and_oversized_invalidation(self):
         relay = TeleportRelay(cache_bytes=5, cache_ids=2)
@@ -195,7 +197,9 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         app = web.Application()
-        self.relay = setup_routes(app)
+        routes = web.RouteTableDef()
+        self.relay = setup_routes(routes)
+        app.add_routes(routes)
         self.server = TestServer(app)
         self.client = TestClient(self.server)
         await self.client.start_server()
@@ -207,13 +211,13 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         await self.client.close()
 
     async def host(self):
-        socket = await self.client.ws_connect("/api/teleport/ws/host")
+        socket = await self.client.ws_connect("/teleport/ws/host")
         self.sockets.append(socket)
         await self.receive_json(socket)
         return socket
 
     async def viewer(self, client_id, teleport_id):
-        socket = await self.client.ws_connect("/api/teleport/ws/client")
+        socket = await self.client.ws_connect("/teleport/ws/client")
         self.sockets.append(socket)
         await socket.send_json(
             {"type": "register", "clientId": client_id, "teleportId": teleport_id}
@@ -275,7 +279,7 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         host = await self.host()
         await host.send_str('{"type":"image","teleportId":"A","url":"/\\\\evil"}')
         self.assertEqual((await self.receive_json(host))["type"], "error")
-        viewer = await self.client.ws_connect("/api/teleport/ws/client")
+        viewer = await self.client.ws_connect("/teleport/ws/client")
         self.sockets.append(viewer)
         await viewer.send_str("not json")
         self.assertEqual((await self.receive_json(viewer))["type"], "error")

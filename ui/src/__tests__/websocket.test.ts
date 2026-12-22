@@ -46,16 +46,16 @@ afterEach(() => {
 describe("WebSocket transport", () => {
   it("uses the server's secure origin and proxy path", () => {
     expect(websocketUrl("https://server.example/proxy/", "client")).toBe(
-      "wss://server.example/proxy/api/teleport/ws/client",
+      "wss://server.example/proxy/teleport/ws/client",
     )
     expect(websocketUrl("http://server.example/", "host")).toBe(
-      "ws://server.example/api/teleport/ws/host",
+      "ws://server.example/teleport/ws/host",
     )
   })
 
   it("registers on each connection, reports disconnects and stops reconnecting after cleanup", () => {
     const statuses: string[] = []
-    const connection = connectWebSocket("ws://server/api/teleport/ws/client", {
+    const connection = connectWebSocket("ws://server/teleport/ws/client", {
       status: (status) => statuses.push(status),
       open: (socket) => socket.send("register"),
     })

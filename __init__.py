@@ -51,29 +51,28 @@ NODE_DISPLAY_NAME_MAPPINGS = {
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
 
-setup_routes(server.PromptServer.instance.app)
-
 # Define the path to our extension
 workspace_path = os.path.dirname(__file__)
 dist_path = os.path.join(workspace_path, "dist")
 dist_locales_path = os.path.join(workspace_path, "dist/locales")
+project_name = os.path.basename(workspace_path)
+
+try:
+    # Method added in https://github.com/comfyanonymous/ComfyUI/pull/8357
+    from comfy_config import config_parser  # pyrefly: ignore[missing-import]
+
+    project_config = config_parser.extract_node_configuration(workspace_path)
+    project_name = project_config.project.name
+except Exception as e:
+    print(
+        f"Could not load project config, using default name '{project_name}': {e}"
+    )
+
+setup_routes(server.PromptServer.instance.routes, project_name)
 
 # Register the static route for serving our React app assets
 if os.path.exists(dist_path):
     # Also register the standard ComfyUI extension web directory
-
-    project_name = os.path.basename(workspace_path)
-
-    try:
-        # Method added in https://github.com/comfyanonymous/ComfyUI/pull/8357
-        from comfy_config import config_parser  # pyrefly: ignore[missing-import]
-
-        project_config = config_parser.extract_node_configuration(workspace_path)
-        project_name = project_config.project.name
-    except Exception as e:
-        print(
-            f"Could not load project config, using default name '{project_name}': {e}"
-        )
 
     nodes.EXTENSION_WEB_DIRS[project_name] = os.path.join(workspace_path, "dist")
 else:
