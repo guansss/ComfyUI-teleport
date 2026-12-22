@@ -86,11 +86,14 @@ function buildTeleportIdWidget(node: LGraphNode) {
   const existingWidget = node.widgets?.find((widget) => widget.name === "ID")
   if (existingWidget) return existingWidget
 
-  const existingTeleportIds = app.isGraphReady
-    ? app.rootGraph.nodes
-        .map((n) => (isTeleportNode(n) ? getTeleportId(n) : null))
-        .filter((id): id is string => id !== null)
-    : []
+  const existingTeleportIds: string[] = []
+  if (app.isGraphReady) {
+    walkGraph(app.rootGraph, (node) => {
+      if (isTeleportNode(node)) {
+        existingTeleportIds.push(getTeleportId(node) ?? FALLBACK_TELEPORT_ID)
+      }
+    })
+  }
   const defaultId = generateTeleportId(existingTeleportIds)
   const newWidget = node.addWidget(
     "text",
