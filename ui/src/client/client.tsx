@@ -1,5 +1,5 @@
 import { I18NProvider } from "../i18n/I18NProvider"
-import { useTranslation } from "../i18n/i18n"
+import { allEssentials, languageAtom, languages, useTranslation } from "../i18n/i18n"
 import {
   availableTeleportIdsAtom,
   connectionStatusAtom,
@@ -38,6 +38,7 @@ function ClientApp() {
   const [panelOpen, setPanelOpen] = useState(false)
   const ids = useAtomValue(availableTeleportIdsAtom)
   const idsStatus = useAtomValue(teleportIdsStatusAtom)
+  const [language, setLanguage] = useAtom(languageAtom)
 
   useConnectionLoop()
 
@@ -111,6 +112,25 @@ function ClientApp() {
             <p>
               <strong>{t.app.status}:</strong> {statusText}
             </p>
+            <label htmlFor="language">
+              <strong>{t.app.language}</strong>
+            </label>
+            <select
+              id="language"
+              className="w-full rounded border bg-background p-2 text-foreground"
+              value={language}
+              onChange={(event) => {
+                const selectedLanguage = languages.find((item) => item === event.target.value)
+                if (!selectedLanguage) throw new Error("Unsupported language")
+                setLanguage(selectedLanguage)
+              }}
+            >
+              {languages.map((item) => (
+                <option key={item} value={item}>
+                  {allEssentials[item].language}
+                </option>
+              ))}
+            </select>
             <label htmlFor="teleport-id">
               <strong>{t.app.teleportId}</strong>
             </label>

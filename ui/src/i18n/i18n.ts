@@ -110,7 +110,7 @@ export const allEssentials = Object.fromEntries(
   ]),
 ) as Record<Language, I18NEssentials>
 
-const languageStorageKey = "maa-copilot-lang"
+const languageStorageKey = "comfy-teleport-lang"
 
 let currentLanguage: Language
 let currentTranslations: I18NTranslations | undefined

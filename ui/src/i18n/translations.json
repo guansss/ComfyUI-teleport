@@ -38,6 +38,10 @@
       "cn": "控制面板",
       "en": "Control panel"
     },
+    "language": {
+      "cn": "语言",
+      "en": "Language"
+    },
     "status": {
       "cn": "连接状态",
       "en": "Connection"
